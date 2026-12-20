@@ -44,7 +44,7 @@ FUZZTIME ?= 30s
 SOAKTIME ?= 2m
 
 # Internal targets: help check-index
-.PHONY: all help check-index branch-policy-check ci-local ci-local-check fmt vet test coverage fuzz soak mutation build server man site md-check md-format vectors vectors-check reproducible-check demo-check diagrams diagrams-check e2e clean parity parity-rust host-probe differential wasm wasm-check wasi-check wasm-budget ts-test jvm-test jvm-native rust-test grpc-test grpc-check freighter-check openapi-test openapi-check action-test audit changelog-check
+.PHONY: all help check-index branch-policy-check ci-local ci-local-check fmt vet test coverage fuzz soak mutation build server man site md-check md-format vectors vectors-check reproducible-check demo-check diagrams diagrams-check e2e clean parity parity-rust host-probe differential wasm wasm-check wasi-check wasm-budget ts-test jvm-test jvm-native rust-test grpc-test grpc-check freighter-check openapi-test openapi-check action-test action-policy-test audit changelog-check
 
 define CI_CHECK_INDEX
 Required: ci / vet and test
@@ -154,6 +154,7 @@ help:
 	@echo "  make openapi-test  run the OpenAPI conformance check against the service"
 	@echo "  make openapi-check fail if the generated client drifted, then run the conformance check"
 	@echo "  make action-test   build the CLI image and test the composite action (needs docker and jq)"
+	@echo "  make action-policy-test  run action policy tests and enforce their coverage floor"
 	@echo "  make freighter-check  check the Freighter example's logic without a browser"
 	@echo "  make changelog-check  fail if a feat/fix commit has no matching Unreleased entry"
 	@echo "  make clean         remove $(BIN_DIR)/ and build output"
@@ -534,6 +535,20 @@ action-test:
 		exit 1; \
 	fi; \
 	echo "action-test: ok"
+
+# Runs the action's script/CLI integration tests and enforces the measured
+# coverage floor for the shared fail-on policy used by the CLI and action.
+action-policy-test:
+	go test -count=1 ./integrations/action
+	@set -eu; \
+	profile="$$(mktemp)"; packages="$$(mktemp)"; floors="$$(mktemp)"; \
+	trap 'rm -f "$$profile" "$$packages" "$$floors"' EXIT; \
+	go test -count=1 -coverprofile="$$profile" -covermode=atomic ./internal/actionpolicy; \
+	pkg="$$(go list -f '{{.ImportPath}}' ./internal/actionpolicy)"; \
+	printf '%s\n' "$$pkg" > "$$packages"; \
+	jq --arg pkg "$$pkg" '{note: .note, policy: .policy, packages: {($$pkg): .packages[$$pkg]}}' \
+		testdata/coverage/floors.json > "$$floors"; \
+	go run ./scripts/checkcov "$$profile" "$$floors" "$$packages"
 
 # Builds the module and measures it against the 3 MiB ceiling, failing if it is
 # over. The core is downloaded by a browser, so its size is a property worth
