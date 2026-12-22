@@ -256,6 +256,38 @@ func evaluate(measured map[string]coverage, floors *File, pkgs []string) report 
 	return rep
 }
 
+// tableGaps reports every disagreement between the floor table and a package
+// list that needs no coverage measurement to find: a package with neither a
+// floor nor an exclusion, and a floor or exclusion for a package the list no
+// longer contains. evaluate reports the same gaps during a coverage run, but
+// that run happens only in the push-to-main coverage job (ci-go.yml), so a
+// pull request could add an untracked package and nothing in front of it
+// would fail (#780). TestEveryPackageHasAFloorOrAnExclusion runs this over
+// `go list ./...` inside `go test ./...`, which every pull request runs.
+func tableGaps(f *File, pkgs []string) []string {
+	var gaps []string
+	listed := make(map[string]bool, len(pkgs))
+	for _, pkg := range pkgs {
+		listed[pkg] = true
+		_, floored := f.Packages[pkg]
+		_, excluded := f.Excluded[pkg]
+		if !floored && !excluded {
+			gaps = append(gaps, fmt.Sprintf("%s: no floor in floors.json and not listed under excluded; measure it and add a floor, or exclude it with a reason", pkg))
+		}
+	}
+	for _, pkg := range sortedKeys(f.Packages) {
+		if !listed[pkg] {
+			gaps = append(gaps, fmt.Sprintf("%s: floor in floors.json but no such package (removed or renamed; update the table)", pkg))
+		}
+	}
+	for _, pkg := range sortedKeys(f.Excluded) {
+		if !listed[pkg] {
+			gaps = append(gaps, fmt.Sprintf("%s: excluded in floors.json but no such package (removed or renamed; update the table)", pkg))
+		}
+	}
+	return gaps
+}
+
 // parseProfile reads a coverage profile and aggregates its statement counts
 // by package directory: the package is the file's import path minus its last
 // element, e.g. github.com/soroauth/soroauth-go/address.go belongs to
