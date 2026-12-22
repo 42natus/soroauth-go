@@ -327,11 +327,13 @@ func parseMode(line string) error {
 
 // ignoredPath reports whether a coverage-profile file path or an import path
 // lies under a node_modules directory. `npm ci` at the repository root installs
-// node_modules/flatted/golang, a Go package of its own that `go list ./...`
-// and the coverage profile then contain on a developer machine; CI never
-// measures it, and it is a dependency's source, not this module's. Filtering
-// keeps a local `make coverage` in agreement with CI instead of failing on a
-// package the floor table must not carry.
+// node_modules/flatted/golang, a Go package of its own and a dependency's
+// source, not this module's. go.mod's `ignore node_modules` directive now
+// keeps it out of `go list ./...` and the coverage profile (#781), and
+// TestGoPackageGraphHoldsOnlyThisRepositorysPackages fails if that directive
+// goes missing. This filter stays as a second layer, so a profile or package
+// list produced without the directive still cannot put a dependency's package
+// in front of the floor table.
 func ignoredPath(path string) bool {
 	for _, seg := range strings.Split(path, "/") {
 		if seg == "node_modules" {
