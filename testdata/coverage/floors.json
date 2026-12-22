@@ -48,9 +48,9 @@
       "signing_path": true
     },
     "github.com/soroauth/soroauth-go/remote": {
-      "measured": 66.94,
-      "floor": 66.9,
-      "reason": "the HTTP signing protocol: the server recomputes the digest and refuses a mismatch; that refusal is the safety property"
+      "measured": 93.29,
+      "floor": 93.2,
+      "reason": "the HTTP signing protocol: the server recomputes the digest and refuses a mismatch; that refusal is the safety property; raised from 66.9 on 2026-12-22 (#779) after the refusal-path tests, from a fresh measurement of 93.29% (139/149) under GOTOOLCHAIN=go1.26.3 with the file's command"
     },
     "github.com/soroauth/soroauth-go/rpcflow": {
       "measured": 84.62,
